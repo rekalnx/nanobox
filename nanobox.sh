@@ -11,7 +11,7 @@ show_help() {
     cat << 'HELP'
 nanobox v1.0.0 - Zero-Daemon Linux Process & Filesystem Sandbox
 Usage:
-  nanobox run [DIR] [CMD...]      Run command isolated in DIR root
+  nanobox run DIR [CMD [ARG...]]  Run a command with DIR as its root (needs root; default /bin/sh)
   nanobox spawn [NAME]            Create minimal scratch workspace in ~/.nanobox/NAME
   nanobox list                    List active sandboxes
   nanobox version                 Show version
@@ -23,19 +23,29 @@ Features:
 HELP
 }
 
+die() {
+    echo "[nanobox] $*" >&2
+    exit 1
+}
+
 cmd="${1:-}"
 
 case "$cmd" in
     run)
         shift
-        target_dir="${1:-/tmp}"
-        shift || true
-        command="${*:-/bin/sh}"
-        echo "[nanobox] Spawning isolated namespace in $target_dir..."
+        [ $# -gt 0 ] || die "Usage: nanobox run DIR [CMD [ARG...]]"
+        target_dir="$1"
+        shift
+        [ $# -gt 0 ] || set -- /bin/sh
+        [ "$(id -u)" -eq 0 ] || die "run needs root. Try: sudo nanobox run$(printf ' %q' "$target_dir" "$@")"
+        [ -d "$target_dir" ] || die "No such directory: $target_dir"
+        case "$target_dir" in -*) target_dir="./$target_dir" ;; esac  # not an option for chroot
         if command -v unshare >/dev/null 2>&1; then
-            unshare --mount --uts --ipc --fork chroot "$target_dir" "$command"
+            echo "[nanobox] Spawning isolated namespace in $target_dir..."
+            unshare --mount --uts --ipc --fork chroot "$target_dir" "$@"
         else
-            chroot "$target_dir" "$command"
+            echo "[nanobox] unshare not found: only the root directory is changed." >&2
+            chroot "$target_dir" "$@"
         fi
         ;;
     spawn)
