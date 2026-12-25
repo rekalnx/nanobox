@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Example: Running an untrusted Python script safely inside nanobox
+# Example: run a shell script in its own root directory with nanobox.
+# Needs sudo and a static busybox (Debian, Ubuntu, Kali: sudo apt install busybox-static).
+# This is not a safe way to run code you do not trust; see the README.
 set -euo pipefail
 
-nanobox spawn untrusted-env
-cat << 'PY' > ~/.nanobox/untrusted-env/script.py
-import sys
-print("[SANDBOX] Isolated execution successful!")
-PY
+BOX="$HOME/.nanobox/script-env"
 
-echo "[+] Spawning container environment..."
-# nanobox run ~/.nanobox/untrusted-env /bin/sh
+nanobox spawn script-env
+cp "$(command -v busybox)" "$BOX/bin/busybox"
+cat << 'SH' > "$BOX/script.sh"
+echo "[SANDBOX] Hello from $1. This is all I can see in /:"
+busybox ls /
+SH
+
+sudo nanobox run "$BOX" /bin/busybox sh /script.sh nanobox

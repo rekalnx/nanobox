@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# nanobox: Single-file rootless container & sandbox isolation using native Linux namespaces & cgroups.
+# nanobox: run a command in another root directory, using Linux namespaces and chroot.
 # Zero Docker. Zero Podman. Zero Daemons.
+# Needs root. Not a security sandbox: see "What it isolates" in the README.
 # Author: Reihan Valentino (rekalnx)
 
 set -euo pipefail
@@ -9,17 +10,17 @@ VERSION="1.0.0"
 
 show_help() {
     cat << 'HELP'
-nanobox v1.0.0 - Zero-Daemon Linux Process & Filesystem Sandbox
+nanobox v1.0.0 - Run a command in its own root directory
 Usage:
   nanobox run DIR [CMD [ARG...]]  Run a command with DIR as its root (needs root; default /bin/sh)
-  nanobox spawn [NAME]            Create minimal scratch workspace in ~/.nanobox/NAME
-  nanobox list                    List active sandboxes
+  nanobox spawn [NAME]            Create an empty workspace in ~/.nanobox/NAME
+  nanobox list                    List workspaces
   nanobox version                 Show version
 
-Features:
-  - Mount namespace isolation (unshare)
-  - PID & Network isolation flags
-  - Ephemeral scratch overlay
+Isolates:
+  - Filesystem root (chroot), mounts, hostname and IPC
+Does not isolate:
+  - Processes, network and users. Do not use it for code you do not trust.
 HELP
 }
 
@@ -54,7 +55,8 @@ case "$cmd" in
         box_dir="$HOME/.nanobox/$name"
         mkdir -p "$box_dir"/{bin,lib,lib64,proc,sys,tmp,dev}
         echo "[nanobox] Workspace created: $box_dir"
-        echo "[nanobox] To run: nanobox run $box_dir /bin/sh"
+        echo "[nanobox] A new workspace is empty. Put the programs you need in it, for example a static busybox."
+        echo "[nanobox] To run: sudo nanobox run $box_dir /bin/sh"
         ;;
     list)
         echo "=== Active Nanobox Workspaces ==="
